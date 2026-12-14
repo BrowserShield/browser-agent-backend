@@ -85,7 +85,7 @@ task compose:down-v                # stop infra and wipe data (fresh start)
 Everything the app does lives under `internal/`, which means Go won't let
 outside modules import it — this is your private codebase. Here's the tour:
 
-- `cmd/go-boilerplate/main.go` — the entry point. It loads config, builds
+- `cmd/browser-agent-backend/main.go` — the entry point. It loads config, builds
   the server, wires dependencies, starts HTTP, and handles shutdown. There
   is no business logic here, only wiring.
 - `handler/` — thin HTTP adapters. A handler takes a request, calls a
@@ -258,12 +258,12 @@ Every error your API returns looks the same:
 
 ```json
 {
-  "type": "https://api.example.com/problems/validation",
-  "title": "Validation failed",
-  "status": 400,
-  "detail": "title is required",
-  "instance": "/api/v1/posts (req: 01J...)",
-  "errors": [{ "field": "title", "error": "is required" }]
+	"type": "https://api.example.com/problems/validation",
+	"title": "Validation failed",
+	"status": 400,
+	"detail": "title is required",
+	"instance": "/api/v1/posts (req: 01J...)",
+	"errors": [{ "field": "title", "error": "is required" }]
 }
 ```
 
@@ -362,17 +362,17 @@ doesn't, don't start one.
 The contract lives in `static/openapi.json` and renders interactively at
 `/docs`. Protected routes expect `Authorization: Bearer <clerk-jwt>`.
 
-| Method | Path | Auth | What it does |
-|---|---|---|---|
-| GET | `/healthz` | — | Liveness: is the process alive? |
-| GET | `/readyz` | — | Readiness: can it serve? checks DB + Redis |
-| GET | `/status` | — | Legacy health details |
-| GET | `/docs` | — | Interactive API explorer |
-| GET | `/api/v1/posts` | Clerk | List posts (`page`, `limit`, `status` filter) |
-| POST | `/api/v1/posts` | Clerk | Create a post (send `Idempotency-Key` to dedupe retries) |
-| GET | `/api/v1/posts/:id` | Clerk | Fetch one post |
-| PUT | `/api/v1/posts/:id` | Clerk | Update a post |
-| DELETE | `/api/v1/posts/:id` | Clerk | Delete a post (empty 204) |
+| Method | Path                | Auth  | What it does                                             |
+| ------ | ------------------- | ----- | -------------------------------------------------------- |
+| GET    | `/healthz`          | —     | Liveness: is the process alive?                          |
+| GET    | `/readyz`           | —     | Readiness: can it serve? checks DB + Redis               |
+| GET    | `/status`           | —     | Legacy health details                                    |
+| GET    | `/docs`             | —     | Interactive API explorer                                 |
+| GET    | `/api/v1/posts`     | Clerk | List posts (`page`, `limit`, `status` filter)            |
+| POST   | `/api/v1/posts`     | Clerk | Create a post (send `Idempotency-Key` to dedupe retries) |
+| GET    | `/api/v1/posts/:id` | Clerk | Fetch one post                                           |
+| PUT    | `/api/v1/posts/:id` | Clerk | Update a post                                            |
+| DELETE | `/api/v1/posts/:id` | Clerk | Delete a post (empty 204)                                |
 
 ## Adding Your Own Resource
 

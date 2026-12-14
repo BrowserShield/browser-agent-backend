@@ -16,9 +16,9 @@ tasks:
     internal: true
 
   run:
-    desc: run the cmd/go-boilerplate application
+    desc: run the cmd/browser-agent-backend application
     cmds:
-      - go run ./cmd/go-boilerplate
+      - go run ./cmd/browser-agent-backend
 
   compose:up:
     desc: start local database and redis

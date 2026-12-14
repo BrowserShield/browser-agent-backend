@@ -25,4 +25,3 @@ go.work.sum
 # env file
 .env
 tern.log
-go-boilerplate
