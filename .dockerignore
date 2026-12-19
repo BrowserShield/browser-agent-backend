@@ -8,6 +8,8 @@
 **/.classpath
 **/.dockerignore
 **/.env
+**/.env.dev
+**/.dev
 **/.git
 **/.gitignore
 **/.project

@@ -80,6 +80,57 @@ task compose:down                  # stop infra, keep data
 task compose:down-v                # stop infra and wipe data (fresh start)
 ```
 
+## Running Against Azure Postgres (SSH tunnel)
+
+Instead of the local Postgres container you can run the stack against the
+team's Azure Database for PostgreSQL. Access uses Microsoft Entra ID: the
+database user is your Entra principal and the password is a short-lived
+Azure CLI access token. `./dev` fetches that token, opens an SSH tunnel to the
+private Postgres host through a jump box, and starts compose with both wired
+into the `server` container.
+
+One-time setup:
+
+```bash
+az login                                   # needs a recent Azure CLI
+cp dev.env.example .env.dev               # fill in jump host + Postgres server
+```
+
+Daily commands:
+
+```bash
+./dev up          # token + tunnel + compose (server + redis)
+./dev status      # tunnel state, token expiry, containers
+./dev psql        # psql as the Entra user, through the tunnel
+./dev migrate     # tern migrations through the tunnel
+./dev refresh     # new token + recreate server (tokens last about an hour)
+./dev down        # docker compose down + close the tunnel
+```
+
+How it fits together:
+
+- `.env.dev` (gitignored) holds the jump host, Postgres host and database name.
+  `scripts/dev/ssh-tunnel.sh` opens the tunnel and `scripts/dev/azure-db-env.sh`
+  writes the token.
+- `.dev/azure.env` (gitignored, mode 600) is what the token script generates.
+  `compose.azure.yaml` adds it to the `server` service's env files and points
+  `BOILERPLATE_DATABASE__HOST` at `host.docker.internal`, where the tunnel
+  listens. Because the server still `depends_on` the local `postgres` service,
+  `./dev` starts compose with `--no-deps` — the local database is not started
+  and `task compose:up` for local Postgres is unaffected.
+- The tunnel listens on `127.0.0.1:5433`. On native Linux Docker set
+  `DEV_TUNNEL_BIND=0.0.0.0` so containers can reach it through
+  `host.docker.internal`.
+- `DEV_SSH_KEY` points at the tunnel key in `~/.ssh` — `dev.env.example`
+  sets it to `azure_pg_tunnel_dev.pem`; leave it unset to fall back to
+  `id_ed25519`/`id_ecdsa`/`id_rsa`. The key must be mode 600 (`./dev` checks
+  and tells you to `chmod` if not). If it has a passphrase, `./dev up` prompts
+  once (or run `ssh-add` first).
+- Azure AD tokens expire in about an hour: existing connections keep working,
+  new ones fail until `./dev refresh`.
+- If Postgres rejects the role, set `DEV_DB_USER` to the role name registered
+  on the server.
+
 ## How the Code Is Organized
 
 Everything the app does lives under `internal/`, which means Go won't let

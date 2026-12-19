@@ -1,0 +1,196 @@
+#!/usr/bin/env bash
+# ./dev — run the docker compose stack against Azure Database for PostgreSQL.
+#
+# `./dev up` does three things: fetch an Azure AD access token (the database
+# password), open an SSH tunnel to the Postgres host through the jump box, and
+# bring up compose with the tunnel + token wired into the server container.
+#
+# Config: .env.dev (copy dev.env.example). Generated state: .dev/ (gitignored).
+set -euo pipefail
+
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/scripts/dev/lib.sh"
+load_env_file "$DEV_ENV_FILE"
+
+TUNNEL_SCRIPT="$REPO_ROOT/scripts/dev/ssh-tunnel.sh"
+TOKEN_SCRIPT="$REPO_ROOT/scripts/dev/azure-db-env.sh"
+# Re-fetch the token when it has less than this many seconds left.
+TOKEN_MIN_VALID_S="${TOKEN_MIN_VALID_S:-300}"
+
+usage() {
+	cat <<'EOF'
+Usage: ./dev <command> [args]
+
+Commands:
+  up              fetch an Azure AD token, open the SSH tunnel, start compose
+                  (server + redis; the local postgres container is not used)
+  down [args]     stop compose (args go to `docker compose down`) + the tunnel
+  refresh         fetch a new token and recreate the server container
+  token           fetch a new Azure AD token only
+  tunnel <cmd>    start | stop | status | restart the SSH tunnel on its own
+  psql [args]     psql into Azure Postgres through the tunnel as the Entra user
+  migrate         run tern migrations through the tunnel
+  status          tunnel, token and container state
+  logs [service]  follow compose logs (default: server)
+  help            this message
+
+Setup: cp dev.env.example .env.dev, fill in the SSH jump host, the Postgres
+server and the database name, then `az login`.
+EOF
+}
+
+require_setup() {
+	[[ -f $DEV_ENV_FILE ]] || die ".env.dev not found — cp dev.env.example .env.dev and fill in the SSH + Postgres values"
+	require_config DEV_SSH_HOST DEV_SSH_USER DEV_DB_HOST DEV_DB_NAME
+	[[ -f $REPO_ROOT/.env ]] || die ".env not found — the app still reads its settings from it: cp .env.example .env"
+}
+
+require_docker() {
+	command -v docker >/dev/null 2>&1 || die "docker not found"
+}
+
+# compose ARGS... — compose project for the Azure path.
+# The azure override is only added once a token has been written; before that
+# `.dev/azure.env` (a required env_file) would not exist and compose refuses
+# to load the project.
+compose() {
+	require_docker
+	local files=(-f compose.yaml)
+	[[ -f $DEV_AZURE_ENV_FILE ]] && files+=(-f compose.azure.yaml)
+	(cd "$REPO_ROOT" && docker compose "${files[@]}" "$@")
+}
+
+# azure_var <name> — read a value from .dev/azure.env without sourcing it.
+azure_var() {
+	sed -n "s/^$1=//p" "$DEV_AZURE_ENV_FILE" | head -n 1
+}
+
+token_is_fresh() {
+	[[ -f $DEV_AZURE_ENV_FILE ]] || return 1
+	local expires
+	expires=$(sed -n 's/^DEV_AZ_TOKEN_EXPIRES=\([0-9][0-9]*\).*/\1/p' "$DEV_AZURE_ENV_FILE" | head -n 1)
+	[[ -n $expires ]] || return 1
+	(( expires - TOKEN_MIN_VALID_S > $(date +%s) ))
+}
+
+# ensure_token [--force]
+ensure_token() {
+	local force=${1:-}
+	if [[ $force != --force ]] && token_is_fresh; then
+		info "reusing Azure AD token for $(azure_var BOILERPLATE_DATABASE__USER) (valid until $(azure_var DEV_AZ_TOKEN_EXPIRES_AT))"
+		return 0
+	fi
+	bash "$TOKEN_SCRIPT"
+	[[ -f $DEV_AZURE_ENV_FILE ]] || die "$TOKEN_SCRIPT did not write ${DEV_AZURE_ENV_FILE#$REPO_ROOT/}"
+}
+
+ensure_tunnel() {
+	bash "$TUNNEL_SCRIPT" start
+}
+
+cmd_up() {
+	require_setup
+	require_docker
+	ensure_token
+	ensure_tunnel
+	info "starting compose (server + redis) against ${DEV_DB_HOST}:${DEV_DB_PORT}"
+	# --no-deps: the server depends_on the local postgres service in
+	# compose.yaml, which is exactly what the tunnel replaces here.
+	compose up -d --build --no-deps server redis
+	info "server:   http://localhost:8080   health: http://localhost:8080/healthz"
+	info "database: ${DEV_DB_HOST}:${DEV_DB_PORT} via tunnel 127.0.0.1:${DEV_TUNNEL_PORT:-5433}, user $(azure_var BOILERPLATE_DATABASE__USER)"
+	info "first run on a fresh database? ./dev migrate"
+	if [[ -n $(azure_var DEV_AZ_TOKEN_EXPIRES) ]]; then
+		info "token expires $(azure_var DEV_AZ_TOKEN_EXPIRES_AT) — run ./dev refresh to get a new one"
+	fi
+}
+
+cmd_down() {
+	# Close the tunnel first: without docker there is still no reason to keep it.
+	bash "$TUNNEL_SCRIPT" stop
+	compose down "$@" || warn "docker compose down failed"
+}
+
+cmd_refresh() {
+	require_setup
+	require_docker
+	ensure_token --force
+	ensure_tunnel
+	compose up -d --force-recreate --no-deps server
+	info "server recreated with the new token"
+}
+
+cmd_token() {
+	[[ -f $DEV_ENV_FILE ]] || die ".env.dev not found — cp dev.env.example .env.dev and fill it in"
+	ensure_token --force
+}
+
+# Connection details written by scripts/dev/azure-db-env.sh into .dev/azure.env.
+db_user_var() { azure_var BOILERPLATE_DATABASE__USER; }
+db_pass_var() { azure_var BOILERPLATE_DATABASE__PASSWORD; }
+db_name_var() { azure_var BOILERPLATE_DATABASE__NAME; }
+
+cmd_psql() {
+	require_setup
+	ensure_token
+	ensure_tunnel
+	command -v psql >/dev/null 2>&1 || die "psql not found — install the Postgres client (macOS: brew install libpq)"
+	# TLS: Azure only accepts sslmode=require+; through a tunnel the server
+	# certificate is for the Azure hostname, so require (no hostname check).
+	PGHOST=127.0.0.1 PGPORT="${DEV_TUNNEL_PORT:-5433}" \
+		PGUSER="$(db_user_var)" PGPASSWORD="$(db_pass_var)" \
+		PGDATABASE="$(db_name_var)" PGSSLMODE=require \
+		exec psql "$@"
+}
+
+cmd_migrate() {
+	require_setup
+	ensure_token
+	ensure_tunnel
+	command -v tern >/dev/null 2>&1 || die "tern not found — go install github.com/jackc/tern/v2@latest"
+	local dsn
+	dsn="postgres://$(urlencode "$(db_user_var)"):$(urlencode "$(db_pass_var)")@127.0.0.1:${DEV_TUNNEL_PORT:-5433}/$(db_name_var)?sslmode=require"
+	(cd "$REPO_ROOT" && tern migrate -m ./internal/database/migrations --conn-string "$dsn")
+}
+
+cmd_status() {
+	printf 'config     %s\n' "${DEV_ENV_FILE#$REPO_ROOT/}"
+	printf 'state      %s\n' "${DEV_AZURE_ENV_FILE#$REPO_ROOT/}"
+	bash "$TUNNEL_SCRIPT" status || true
+	if token_is_fresh; then
+		local expires left
+		expires=$(azure_var DEV_AZ_TOKEN_EXPIRES)
+		left=$(( (expires - $(date +%s)) / 60 ))
+		printf 'token      %s — valid until %s (%s min left)\n' \
+			"$(db_user_var)" "$(azure_var DEV_AZ_TOKEN_EXPIRES_AT)" "$left"
+	else
+		printf 'token      missing or expired — run ./dev token\n'
+	fi
+	if command -v docker >/dev/null 2>&1; then
+		printf 'containers\n'
+		compose ps || true
+	fi
+}
+
+cmd_logs() {
+	compose logs -f --tail=100 "${1:-server}"
+}
+
+command_name=${1:-help}
+[[ $# -gt 0 ]] && shift
+
+case $command_name in
+up) cmd_up ;;
+down) cmd_down "$@" ;;
+refresh) cmd_refresh ;;
+token) cmd_token ;;
+tunnel) bash "$TUNNEL_SCRIPT" "${@:-status}" ;;
+psql) cmd_psql "$@" ;;
+migrate) cmd_migrate ;;
+status) cmd_status ;;
+logs) cmd_logs "$@" ;;
+-h | --help | help) usage ;;
+*)
+	usage >&2
+	exit 1
+	;;
+esac

@@ -1,0 +1,26 @@
+# Overlay used by ./dev: run the app against Azure Database for PostgreSQL
+# reached through the SSH tunnel (scripts/dev/ssh-tunnel.sh) instead of the
+# local postgres container.
+#
+#   docker compose -f compose.yaml -f compose.azure.yaml up -d --no-deps server redis
+#
+# --no-deps matters: the server depends_on the local postgres service in
+# compose.yaml, which is exactly what the tunnel replaces here.
+#
+# The database credentials live in .dev/azure.env, which ./dev regenerates on
+# every token refresh: BOILERPLATE_DATABASE__USER is the Entra principal and
+# BOILERPLATE_DATABASE__PASSWORD is a short-lived Azure AD access token.
+services:
+  server:
+    # Lets the container reach the tunnel listening on the host.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    env_file:
+      # Listed after .env from compose.yaml, so these values win.
+      - .dev/azure.env
+    environment:
+      # compose.yaml pins BOILERPLATE_DATABASE.HOST to the local postgres
+      # service. The app reads both that spelling and BOILERPLATE_DATABASE__HOST
+      # (koanf maps `__` and `.` to the same key), so point both at the tunnel.
+      BOILERPLATE_DATABASE.HOST: host.docker.internal
+      BOILERPLATE_DATABASE__HOST: host.docker.internal
