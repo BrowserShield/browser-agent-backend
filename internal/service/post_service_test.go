@@ -48,15 +48,17 @@ func TestPostServiceCreateSetsAuthor(t *testing.T) {
 	assert.Equal(t, model.PostStatusDraft, post.Status)
 }
 
-func TestPostServiceCreateAnonymousFallback(t *testing.T) {
+func TestPostServiceCreateRequiresUser(t *testing.T) {
 	svc := setupPostService(t)
 
-	post, err := svc.Create(context.Background(), model.CreatePostRequest{
+	_, err := svc.Create(context.Background(), model.CreatePostRequest{
 		Title:   "no user",
 		Content: "content",
 	})
-	require.NoError(t, err)
-	assert.Equal(t, "anonymous", post.AuthorID)
+	require.Error(t, err)
+	httpErr, ok := err.(*errs.HTTPError)
+	require.True(t, ok, "expected *errs.HTTPError, got %T", err)
+	assert.Equal(t, http.StatusUnauthorized, httpErr.Status)
 }
 
 func TestPostServiceUpdateOwnerOK(t *testing.T) {
