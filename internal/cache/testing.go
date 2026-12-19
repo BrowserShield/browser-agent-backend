@@ -72,14 +72,16 @@ func SetupTestRedis(t *testing.T) (*TestRedis, func()) {
 		_ = container.Terminate(ctx)
 	})
 
+	cleanup := func() {
+		_ = client.Close()
+		_ = container.Terminate(ctx)
+	}
+
 	return &TestRedis{
 		Client:    client,
 		Container: container,
 		Config:    TestRedisConfig{Address: addr, DB: 0},
-	}, func() {
-		_ = client.Close()
-		_ = container.Terminate(ctx)
-	}
+	}, cleanup
 }
 
 // NewTestCache creates a Cache backed by the test Redis container.
