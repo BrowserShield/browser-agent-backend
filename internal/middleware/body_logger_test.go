@@ -21,7 +21,7 @@ func TestBodyLogger_Enabled(t *testing.T) {
 	})
 
 	body := `{"message":"hello"}`
-	req := httptest.NewRequest(http.MethodPost, "/api/test", strings.NewReader(body))
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/test", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 
@@ -39,7 +39,7 @@ func TestBodyLogger_Disabled(t *testing.T) {
 	})
 
 	body := `{"message":"hello"}`
-	req := httptest.NewRequest(http.MethodPost, "/api/test", strings.NewReader(body))
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/test", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 
@@ -65,7 +65,7 @@ func TestBodyLogger_SkipsHealthEndpoints(t *testing.T) {
 	})
 
 	for _, path := range []string{"/healthz", "/readyz", "/status"} {
-		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil)
 		rec := httptest.NewRecorder()
 		e.ServeHTTP(rec, req)
 		assert.Equal(t, 200, rec.Code, "expected 200 for %s", path)
@@ -85,7 +85,7 @@ func TestBodyLogger_SkipsDocsAndStatic(t *testing.T) {
 	})
 
 	for _, path := range []string{"/docs", "/static/file.txt"} {
-		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil)
 		rec := httptest.NewRecorder()
 		e.ServeHTTP(rec, req)
 		assert.Equal(t, 200, rec.Code, "expected 200 for %s", path)
@@ -103,7 +103,7 @@ func TestBodyLogger_SkipsCustomPaths(t *testing.T) {
 		return c.JSON(200, map[string]string{"status": "custom"})
 	})
 
-	req := httptest.NewRequest(http.MethodGet, "/custom/endpoint", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/custom/endpoint", nil)
 	rec := httptest.NewRecorder()
 	e.ServeHTTP(rec, req)
 	assert.Equal(t, 200, rec.Code)
@@ -119,7 +119,7 @@ func TestBodyLogger_LargeBody(t *testing.T) {
 
 	// Create a body larger than 1KB
 	largeBody := strings.Repeat("x", 2048)
-	req := httptest.NewRequest(http.MethodPost, "/api/test", strings.NewReader(largeBody))
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/test", strings.NewReader(largeBody))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 
@@ -174,7 +174,7 @@ func TestBodyLogger_GETNoBody(t *testing.T) {
 		return c.JSON(200, map[string]string{"status": "ok"})
 	})
 
-	req := httptest.NewRequest(http.MethodGet, "/api/test", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/test", nil)
 	rec := httptest.NewRecorder()
 
 	e.ServeHTTP(rec, req)
@@ -191,7 +191,7 @@ func TestBodyLogger_PutBody(t *testing.T) {
 	})
 
 	body := `{"id":1,"name":"updated"}`
-	req := httptest.NewRequest(http.MethodPut, "/api/test", strings.NewReader(body))
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/api/test", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 
@@ -209,7 +209,7 @@ func TestBodyLogger_PatchBody(t *testing.T) {
 	})
 
 	body := `{"name":"patched"}`
-	req := httptest.NewRequest(http.MethodPatch, "/api/test", strings.NewReader(body))
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPatch, "/api/test", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 
@@ -231,7 +231,7 @@ func TestBodyLogger_JSON(t *testing.T) {
 	})
 
 	body := `{"key":"value","nested":{"a":1}}`
-	req := httptest.NewRequest(http.MethodPost, "/api/test", strings.NewReader(body))
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/test", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 

@@ -30,7 +30,7 @@ func TestRequestTimeout_NoTimeout(t *testing.T) {
 	rt := NewRequestTimeoutMiddleware(srv)
 
 	e := echo.New()
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
 	rec := httptest.NewRecorder()
 	c := e.NewContext(req, rec)
 
@@ -50,7 +50,7 @@ func TestRequestTimeout_WithinTimeout(t *testing.T) {
 	rt := NewRequestTimeoutMiddleware(srv)
 
 	e := echo.New()
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
 	rec := httptest.NewRecorder()
 	c := e.NewContext(req, rec)
 
@@ -69,7 +69,7 @@ func TestRequestTimeout_ContextHasDeadline(t *testing.T) {
 	rt := NewRequestTimeoutMiddleware(srv)
 
 	e := echo.New()
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
 	rec := httptest.NewRecorder()
 	c := e.NewContext(req, rec)
 

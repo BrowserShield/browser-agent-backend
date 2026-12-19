@@ -75,3 +75,19 @@ tasks:
       - go mod tidy
       - echo 'Verifying dependencies...'
       - go mod verify
+
+  lint:
+    desc: run golangci-lint with the CI config (needs golangci-lint v2)
+    cmds:
+      - golangci-lint run ./...
+
+  fmt:check:
+    desc: fail if any tracked .go file needs gofmt (same check as CI)
+    cmds:
+      - |
+        files=$(gofmt -l $(git ls-files '*.go'))
+        if [ -n "$files" ]; then
+          echo "gofmt needed:"
+          echo "$files"
+          exit 1
+        fi

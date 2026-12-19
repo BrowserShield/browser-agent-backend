@@ -1,0 +1,127 @@
+# Continuous integration for every push and pull request: formatting, lint,
+# build + vet, tests and a compose/image sanity check. Building and pushing
+# the container image to GHCR happens in image.yml.
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # This module resolves dependencies from go.mod and never vendors. The repo
+  # keeps its linked skill/spec git submodules under vendor/, and a present
+  # vendor/ directory (git creates empty ones for uninitialised submodules)
+  # would otherwise put Go into vendor mode and fail the build.
+  GOFLAGS: -mod=readonly
+
+jobs:
+  format:
+    name: format
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: gofmt
+        run: |
+          files=$(gofmt -l $(git ls-files '*.go'))
+          if [ -n "$files" ]; then
+            echo "::error::Files need gofmt:"
+            echo "$files"
+            exit 1
+          fi
+
+  lint:
+    name: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.16.0
+
+  build:
+    name: build + vet
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: go build
+        run: go build ./...
+      - name: go vet
+        run: go vet ./...
+
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      # Integration tests spin up Postgres and Redis with testcontainers; the
+      # runner's Docker daemon covers that, and the helpers skip when it is
+      # unavailable.
+      - name: go test
+        run: go test -count=1 -timeout 10m ./...
+
+  compose:
+    name: compose config
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Validate compose files
+        run: |
+          cp .env.example .env
+          mkdir -p .dev
+          {
+            echo 'BOILERPLATE_DATABASE__HOST=host.docker.internal'
+            echo 'BOILERPLATE_DATABASE__PORT=5433'
+            echo 'BOILERPLATE_DATABASE__USER=ci@example.com'
+            echo 'BOILERPLATE_DATABASE__PASSWORD=dummy-token'
+            echo 'BOILERPLATE_DATABASE__NAME=browsershield'
+            echo 'BOILERPLATE_DATABASE__SSL_MODE=require'
+          } > .dev/azure.env
+          docker compose -f compose.yaml config -q
+          docker compose -f compose.yaml -f compose.azure.yaml config -q
+
+  image:
+    name: image build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v3
+      - name: Build image (no push)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          target: final
+          platforms: linux/amd64
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

@@ -408,6 +408,26 @@ for anything touching storage, and no dependence on `.env` or shared
 state. If your test needs the database, take it from `SetupTestDB`; if it
 doesn't, don't start one.
 
+## Continuous Integration
+
+Every push and pull request runs `.github/workflows/ci.yml`:
+
+- **format** — `gofmt` over every tracked Go file
+- **lint** — `golangci-lint` with `.golangci.yml`
+- **build + vet** — `go build ./...` and `go vet ./...`
+- **test** — `go test ./...`, container-backed integration tests included
+- **compose config** — `docker compose config` on `compose.yaml` and
+  `compose.azure.yaml`
+- **image build** — builds the Dockerfile `final` stage without pushing
+
+Run the same checks locally with `task fmt:check`, `task lint`, `go vet ./...`
+and `task test`. `.github/workflows/image.yml` builds and pushes the image to
+GHCR on pushes to `master`/`main` and on `v*.*.*` tags.
+
+`.golangci.yml` enables the linters that pass on the codebase today; the ones
+still carrying pre-existing findings are listed at the top of that file so they
+can be turned on incrementally.
+
 ## The API
 
 The contract lives in `static/openapi.json` and renders interactively at
