@@ -1,0 +1,75 @@
+# Publish the backend container image to GitHub Container Registry.
+#
+# First push creates the package following this repo's visibility: the
+# repo is public on GitHub (verified via the GitHub API), so the new
+# package starts out following that visibility. The one-time manual/API
+# step to set the package private is in spec 0001 step 11
+# (in browser-agent-infra). After that, image pulls by the deployed
+# app use a classic read:packages PAT
+# stored as a sensitive HCP Terraform variable (ghcr_pull_pat), never
+# in this workflow. Registry auth here is the workflow GITHUB_TOKEN
+# only; no other cloud sign-in is used in this workflow.
+name: Image
+
+on:
+  push:
+    branches:
+      # Spec 0001 says the "main" branch; this repo's current default
+      # branch is master (verified via the GitHub API), so both are
+      # listed until/unless the repo is renamed to main. Remove
+      # `master` then.
+      - main
+      - master
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    name: build and push image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Tags: short commit SHA always; full semver version only when
+      # the triggering ref is a v*.*.* tag (type=semver is a no-op
+      # on branch pushes).
+      - name: Compute image tags
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/browsershield/browser-agent-backend
+          tags: |
+            type=sha,format=short
+            type=semver,pattern={{version}}
+
+      # Builds the existing ./Dockerfile `final` stage (the runtime
+      # stage; compose.yaml uses the same target: final), EXPOSE 8080.
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          target: final
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          provenance: false
