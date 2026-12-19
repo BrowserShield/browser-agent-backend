@@ -26,12 +26,15 @@ RUN --mount=type=cache,target=/go/pkg/mod/ \
 ARG TARGETARCH
 
 # Build the application.
-# Leverage a cache mount to /go/pkg/mod/ to speed up subsequent builds.
+# Leverage a cache mount to /go/pkg/mod/ to speed up building.
 # Leverage a bind mount to the current directory to avoid having to copy the
 # source code into the container.
+# -mod=readonly: this module resolves dependencies from go.mod, never from a
+# vendor directory (the repo keeps git submodules under vendor/, which Go would
+# otherwise read as a vendored module tree).
 RUN --mount=type=cache,target=/go/pkg/mod/ \
   --mount=type=bind,target=. \
-  CGO_ENABLED=0 GOARCH=$TARGETARCH go build -o /bin/server ./cmd/browser-agent-backend
+  CGO_ENABLED=0 GOARCH=$TARGETARCH go build -mod=readonly -o /bin/server ./cmd/browser-agent-backend
 
 ################################################################################
 # Create a new stage for running the application that contains the minimal
