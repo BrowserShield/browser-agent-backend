@@ -6,8 +6,9 @@
 
 # Repo root: this file lives in <root>/scripts/dev/.
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-# Config written by the developer from dev.env.example (gitignored).
-DEV_ENV_FILE="${DEV_ENV_FILE:-$REPO_ROOT/.env.dev}"
+# Config written by the developer from dev.config.example (gitignored; the
+# legacy name .env.dev was renamed to dev.config).
+DEV_ENV_FILE="${DEV_ENV_FILE:-$REPO_ROOT/dev.config}"
 # Generated state: the token env file compose reads. Gitignored.
 DEV_STATE_DIR="${DEV_STATE_DIR:-$REPO_ROOT/.dev}"
 DEV_AZURE_ENV_FILE="$DEV_STATE_DIR/azure.env"
@@ -19,7 +20,7 @@ die() { printf '[dev] error: %s\n' "$*" >&2; exit 1; }
 # load_env_file <path>
 # Exports KEY=VALUE lines from a .env file, skipping blanks and comments.
 # Variables already set in the environment win, so
-# `DEV_DB_NAME=other ./dev up` overrides .env.dev.
+# `DEV_DB_NAME=other ./dev up` overrides dev.config.
 load_env_file() {
 	local file=$1 line key val
 	[[ -f $file ]] || return 0
@@ -46,7 +47,7 @@ require_config() {
 		[[ -n ${!name:-} ]] || missing+=("$name")
 	done
 	if (( ${#missing[@]} > 0 )); then
-		die "missing config: ${missing[*]} — copy dev.env.example to .env.dev and fill it in"
+		die "missing config: ${missing[*]} — copy dev.config.example to dev.config and fill it in"
 	fi
 }
 

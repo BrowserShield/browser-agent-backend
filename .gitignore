@@ -27,5 +27,5 @@ go.work.sum
 tern.log
 
 # ./dev: Azure Postgres tunnel config and the generated token env file
-.env.dev
+dev.config
 .dev/

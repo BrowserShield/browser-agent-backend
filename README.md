@@ -93,7 +93,7 @@ One-time setup:
 
 ```bash
 az login                                   # needs a recent Azure CLI
-cp dev.env.example .env.dev               # fill in jump host + Postgres server
+cp dev.config.example dev.config               # fill in jump host + Postgres server
 ```
 
 Daily commands:
@@ -109,7 +109,7 @@ Daily commands:
 
 How it fits together:
 
-- `.env.dev` (gitignored) holds the jump host, Postgres host and database name.
+- `dev.config` (gitignored) holds the jump host, Postgres host and database name.
   `scripts/dev/ssh-tunnel.sh` opens the tunnel and `scripts/dev/azure-db-env.sh`
   writes the token.
 - `.dev/azure.env` (gitignored, mode 600) is what the token script generates.
@@ -121,7 +121,7 @@ How it fits together:
 - The tunnel listens on `127.0.0.1:5433`. On native Linux Docker set
   `DEV_TUNNEL_BIND=0.0.0.0` so containers can reach it through
   `host.docker.internal`.
-- `DEV_SSH_KEY` points at the tunnel key in `~/.ssh` — `dev.env.example`
+- `DEV_SSH_KEY` points at the tunnel key in `~/.ssh` — `dev.config.example`
   sets it to `azure_pg_tunnel_dev.pem`; leave it unset to fall back to
   `id_ed25519`/`id_ecdsa`/`id_rsa`. The key must be mode 600 (`./dev` checks
   and tells you to `chmod` if not). If it has a passphrase, `./dev up` prompts

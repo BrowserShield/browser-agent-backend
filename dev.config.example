@@ -1,9 +1,9 @@
 # Config for ./dev — local compose against Azure Database for PostgreSQL
 # through an SSH tunnel.
 #
-#   cp dev.env.example .env.dev    # then fill in the values below
+#   cp dev.config.example dev.config    # then fill in the values below
 #
-# .env.dev is gitignored; every value can also be set as an environment
+# dev.config is gitignored; every value can also be set as an environment
 # variable, which wins over the file.
 
 # --- SSH jump host: a machine inside the Postgres VNet / allowed by its firewall ---
@@ -23,6 +23,10 @@ DEV_DB_NAME="browsershield"
 # the Azure CLI token (you@yourdomain.com); set it when the server registered
 # the role under another name.
 DEV_DB_USER=""
+# Static password auth: set this when the server has Entra auth disabled and
+# uses password authentication (e.g. the administrator login + password).
+# Leave empty to use an Azure AD token instead.
+DEV_DB_PASSWORD=""
 
 # --- Local end of the tunnel ---
 DEV_TUNNEL_PORT="5433"

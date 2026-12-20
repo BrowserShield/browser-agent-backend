@@ -5,7 +5,7 @@
 # password), open an SSH tunnel to the Postgres host through the jump box, and
 # bring up compose with the tunnel + token wired into the server container.
 #
-# Config: .env.dev (copy dev.env.example). Generated state: .dev/ (gitignored).
+# Config: dev.config (copy dev.config.example). Generated state: .dev/ (gitignored).
 set -euo pipefail
 
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/scripts/dev/lib.sh"
@@ -33,13 +33,13 @@ Commands:
   logs [service]  follow compose logs (default: server)
   help            this message
 
-Setup: cp dev.env.example .env.dev, fill in the SSH jump host, the Postgres
+Setup: cp dev.config.example dev.config, fill in the SSH jump host, the Postgres
 server and the database name, then `az login`.
 EOF
 }
 
 require_setup() {
-	[[ -f $DEV_ENV_FILE ]] || die ".env.dev not found — cp dev.env.example .env.dev and fill in the SSH + Postgres values"
+	[[ -f $DEV_ENV_FILE ]] || die "dev.config not found — cp dev.config.example dev.config and fill in the SSH + Postgres values"
 	require_config DEV_SSH_HOST DEV_SSH_USER DEV_DB_HOST DEV_DB_NAME
 	[[ -f $REPO_ROOT/.env ]] || die ".env not found — the app still reads its settings from it: cp .env.example .env"
 }
@@ -76,7 +76,11 @@ token_is_fresh() {
 ensure_token() {
 	local force=${1:-}
 	if [[ $force != --force ]] && token_is_fresh; then
-		info "reusing Azure AD token for $(azure_var BOILERPLATE_DATABASE__USER) (valid until $(azure_var DEV_AZ_TOKEN_EXPIRES_AT))"
+		if [[ -n ${DEV_DB_PASSWORD:-} ]]; then
+			info "using static Postgres password for $(azure_var BOILERPLATE_DATABASE__USER)"
+		else
+			info "reusing Azure AD token for $(azure_var BOILERPLATE_DATABASE__USER) (valid until $(azure_var DEV_AZ_TOKEN_EXPIRES_AT))"
+		fi
 		return 0
 	fi
 	bash "$TOKEN_SCRIPT"
@@ -120,7 +124,7 @@ cmd_refresh() {
 }
 
 cmd_token() {
-	[[ -f $DEV_ENV_FILE ]] || die ".env.dev not found — cp dev.env.example .env.dev and fill it in"
+	[[ -f $DEV_ENV_FILE ]] || die "dev.config not found — cp dev.config.example dev.config and fill it in"
 	ensure_token --force
 }
 

@@ -12,7 +12,7 @@
 # (so a passphrase prompt works) and then backgrounds itself, and the control
 # socket is what `status` and `stop` talk to.
 #
-# Config comes from .env.dev (see dev.env.example); environment variables win.
+# Config comes from dev.config (see dev.config.example); environment variables win.
 set -euo pipefail
 
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
@@ -37,7 +37,7 @@ Commands:
   status    report whether the tunnel is up (exit 1 when it is down)
   restart   stop, then start
 
-Config: .env.dev — DEV_SSH_KEY, DEV_SSH_USER, DEV_SSH_HOST, DEV_SSH_PORT,
+Config: dev.config — DEV_SSH_KEY, DEV_SSH_USER, DEV_SSH_HOST, DEV_SSH_PORT,
 DEV_DB_HOST, DEV_DB_PORT, DEV_TUNNEL_BIND, DEV_TUNNEL_PORT.
 EOF
 }
@@ -53,13 +53,13 @@ resolve_ssh_key() {
 			fi
 		done
 	fi
-	[[ -n $key ]] || die "no SSH key found — set DEV_SSH_KEY in .env.dev (name in ~/.ssh or a full path)"
+	[[ -n $key ]] || die "no SSH key found — set DEV_SSH_KEY in dev.config (name in ~/.ssh or a full path)"
 	case $key in
 	/*) ;;
 	'~/'*) key="$HOME/${key#\~/}" ;;
 	*) key="$HOME/.ssh/$key" ;;
 	esac
-	[[ -f $key ]] || die "SSH key not found: $key — fix DEV_SSH_KEY in .env.dev"
+	[[ -f $key ]] || die "SSH key not found: $key — fix DEV_SSH_KEY in dev.config"
 	# ssh refuses a key other users can read, which is the usual state of a
 	# freshly downloaded .pem; catch it here instead of in ssh's own error.
 	perms=$(stat -f '%Lp' "$key" 2>/dev/null || stat -c '%a' "$key" 2>/dev/null || true)
@@ -119,7 +119,7 @@ cmd_start() {
 		-L "$DEV_TUNNEL_BIND:$DEV_TUNNEL_PORT:$DEV_DB_HOST:$DEV_DB_PORT" \
 		"$(ssh_target)"; then
 		rm -f "$DEV_TUNNEL_SOCKET"
-		die "ssh could not open the tunnel — check DEV_SSH_HOST/DEV_SSH_USER/DEV_SSH_KEY in .env.dev, and run 'ssh-add $key' if the key has a passphrase"
+		die "ssh could not open the tunnel — check DEV_SSH_HOST/DEV_SSH_USER/DEV_SSH_KEY in dev.config, and run 'ssh-add $key' if the key has a passphrase"
 	fi
 
 	tunnel_is_running || die "ssh exited without leaving a tunnel behind (socket $DEV_TUNNEL_SOCKET)"
