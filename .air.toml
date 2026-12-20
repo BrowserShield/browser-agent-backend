@@ -1,0 +1,35 @@
+root = "."
+tmp_dir = "tmp"
+
+[build]
+cmd = "go build -mod=readonly -o ./tmp/main ./cmd/browser-agent-backend"
+entrypoint = "./tmp/main"
+include_ext = ["go"]
+exclude_dir = ["vendor", ".git", "tmp", ".dev", ".delta"]
+log = "build-errors.log"
+
+[color]
+app = ""
+build = "yellow"
+main = "magenta"
+mode = ""
+runner = "green"
+watcher = "cyan"
+
+[log]
+main_only = true
+silent = true
+time = false
+
+[misc]
+clean_on_exit = true
+
+[proxy]
+app_port = 0
+app_start_timeout = 0
+enabled = false
+proxy_port = 0
+
+[screen]
+clear_on_rebuild = true
+keep_scroll = true

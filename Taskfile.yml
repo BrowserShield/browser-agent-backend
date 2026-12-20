@@ -18,7 +18,7 @@ tasks:
   run:
     desc: run the cmd/browser-agent-backend application
     cmds:
-      - go run ./cmd/browser-agent-backend
+      - go run -mod=readonly ./cmd/browser-agent-backend
 
   compose:up:
     desc: start local database and redis
@@ -41,7 +41,7 @@ tasks:
       # only for users using colima for docker runtime instead of docker desktop in macos, else comment, the next two lines
       - export DOCKER_HOST="unix://$HOME/.colima/default/docker.sock"
       - export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
-      - go test ./...
+      - go test -mod=readonly ./...
 
   migrations:new:
     desc: create a new database migration
