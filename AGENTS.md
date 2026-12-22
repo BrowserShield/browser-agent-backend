@@ -6,28 +6,26 @@ Service → Repository → PostgreSQL/pgx, Redis, asynq) before changing code.
 
 ## Clone-time setup (skills + specs)
 
-Agent assets are **linked sibling repos**, not git submodules. Keep these two
-repos next to `browser-agent-backend/` in the workspace:
+Agent assets are **linked repos** — two git submodules at the backend root:
 
-- `../browser-agent-skills` ([`BrowserShield/browser-agent-skills`](https://github.com/BrowserShield/browser-agent-skills)) — closed, locked skill collection (51 skills; this repo links the backend 15).
-- `../browser-agent-specs` ([`BrowserShield/browser-agent-specs`](https://github.com/BrowserShield/browser-agent-specs)) — OpenSpec store (`openspec/{specs,changes}`) plus `docs/{backend,frontend,shared}/`.
+- `browser-agent-skills` ([`BrowserShield/browser-agent-skills`](https://github.com/BrowserShield/browser-agent-skills)) — closed, locked skill collection (51 skills; this repo links the backend 15).
+- `browser-agent-specs` ([`BrowserShield/browser-agent-specs`](https://github.com/BrowserShield/browser-agent-specs)) — OpenSpec store (`openspec/{specs,changes}`) plus `docs/{backend,frontend,shared}/`.
 
 ```bash
-# from the workspace folder that contains browser-agent-backend
-git clone https://github.com/BrowserShield/browser-agent-skills.git
-git clone https://github.com/BrowserShield/browser-agent-specs.git
-cd browser-agent-backend
-openspec status   # specs resolve via ./openspec symlink into ../browser-agent-specs/openspec
+git clone --recurse-submodules https://github.com/BrowserShield/browser-agent-backend.git
+# existing clone instead:
+git submodule update --init --recursive
+openspec status   # specs resolve via ./openspec symlink into browser-agent-specs/openspec
 ```
 
 Link map:
 
 - `.agents/skills/<name>` (backend 15) → symlinks into
-  `../../../browser-agent-skills/skills/<name>`. The 7 `openspec-*` folders
+  `browser-agent-skills/skills/<name>`. The 7 `openspec-*` folders
   next to them are CLI-generated real folders (`openspec update` refreshes).
-- `./openspec` → symlink to `../browser-agent-specs/openspec` (the store's
+- `./openspec` → symlink to `browser-agent-specs/openspec` (the store's
   config, specs and changes). Editing specs from this repo writes into the
-  sibling `browser-agent-specs` repo — commit the change there.
+  submodule working tree — commit there, then bump the pin here.
 
 Global alternative (for machines/repos that read `~/.agents/skills`): from
 a clone of `browser-agent-skills`, run
@@ -42,13 +40,15 @@ profile into `~/.agents/skills/`.
   scheme, wire fields, header names, risk weights, numeric targets) must
   be decided by an OpenSpec change — never invented in code.
 - **Locked skills are not edited in place.** `.agents/skills/<name>` are
-  symlinks into the sibling `browser-agent-skills` repo. To change a skill,
-  edit it in that repo, commit and push there. Editing through the symlink
-  edits the sibling repo working tree. The custom `browsershield-go-backend`
-  and `browsershield-fingerprint-domain` skills state the backend conventions
+  symlinks into the `browser-agent-skills` submodule (pinned commit). To
+  change a skill, edit it in that repo, commit+push there, then bump the pin
+  here (`git submodule update --remote browser-agent-skills`, commit).
+  Editing through the symlink changes the submodule working tree, not this
+  repo. The custom `browsershield-go-backend` and
+  `browsershield-fingerprint-domain` skills state the backend conventions
   and Phase I domain invariants — follow them.
-- **Specs are edited in the specs repo.** `./openspec` symlinks into
-  `../browser-agent-specs`; edit and commit spec changes in that repo,
+- **Specs are edited in the specs submodule.** `./openspec` symlinks into
+  `browser-agent-specs`; commit spec changes there and bump the pin here,
   same as skills.
 - OpenSpec workflow skills (`openspec-*` in `.agents/skills/`) are
   CLI-generated; refresh with `openspec update`, don't hand-edit.

@@ -30,7 +30,9 @@
 **/obj
 **/secrets.dev.yaml
 **/values.dev.yaml
-# Linked skill/spec repos — not part of the Go build.
+# Linked skill/spec submodules — not part of the Go build.
+browser-agent-skills
+browser-agent-specs
 **/.agents
 **/openspec
 LICENSE
