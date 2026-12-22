@@ -14,7 +14,8 @@ sibling clones are needed to run the backend or OpenSpec.
 - **Locked skills:** `.agents/skills/<name>` are tracked copies of the 15
   backend skills from
   [`BrowserShield/browser-agent-skills`](https://github.com/BrowserShield/browser-agent-skills)
-  (51 skills in the upstream repo).
+  (51 skills in the upstream repo), plus a local copy of the `git-commit`
+  skill from `~/.claude/skills/git-commit`.
 
 ```bash
 openspec status   # reads the tracked openspec/ directory
@@ -23,8 +24,9 @@ openspec status   # reads the tracked openspec/ directory
 Layout:
 
 - `.agents/skills/<name>` (backend 15) → real directories copied from
-  `BrowserShield/browser-agent-skills`. The 7 `openspec-*` folders next to
-  them are CLI-generated (`openspec update` refreshes).
+  `BrowserShield/browser-agent-skills`, plus `git-commit` copied from the
+  global skill. The 7 `openspec-*` folders next to them are CLI-generated
+  (`openspec update` refreshes).
 - `./openspec` → tracked store directory (`config.yaml`, `specs/`, `changes/`).
   Edit and commit spec changes directly in this repo.
 
