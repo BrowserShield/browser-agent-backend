@@ -58,8 +58,9 @@ func TestFoundryChatCompletionsContract(t *testing.T) {
 	assert.NotEmpty(t, strings.TrimSpace(text.String()))
 }
 
-// loadRepoDotEnv walks up from the package directory to find the backend .env
-// file and loads it without overriding variables already set in the process.
+// loadRepoDotEnv walks up from the package directory to the backend module
+// root and loads its .env file without overriding variables already set in
+// the process. A missing .env at the module root is valid.
 func loadRepoDotEnv(t *testing.T) {
 	t.Helper()
 
@@ -70,6 +71,9 @@ func loadRepoDotEnv(t *testing.T) {
 		envPath := filepath.Join(dir, ".env")
 		if info, statErr := os.Stat(envPath); statErr == nil && !info.IsDir() {
 			require.NoError(t, godotenv.Load(envPath))
+			return
+		}
+		if info, statErr := os.Stat(filepath.Join(dir, "go.mod")); statErr == nil && !info.IsDir() {
 			return
 		}
 		parent := filepath.Dir(dir)
