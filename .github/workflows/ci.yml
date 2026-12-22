@@ -18,12 +18,6 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  # This module resolves dependencies from go.mod and never vendors. The repo
-  # keeps its linked skill/spec git submodules under submodules/, outside Go's
-  # special vendor directory. GOFLAGS stays as an explicit safety setting.
-  GOFLAGS: -mod=readonly
-
 jobs:
   format:
     name: format
