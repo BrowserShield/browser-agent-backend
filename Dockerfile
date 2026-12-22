@@ -30,9 +30,9 @@ ARG TARGETARCH
 # Leverage a bind mount to the current directory to avoid having to copy the
 # source code into the container.
 # -mod=readonly: this module resolves dependencies from go.mod and never
-# writes go.mod/go.sum during a build. Linked skill/spec submodules sit at
-# browser-agent-skills/ and browser-agent-specs/ and are excluded from the
-# Docker build context.
+# writes go.mod/go.sum during a build. The linked skills repo sits outside
+# the backend, and .agents/ + openspec/ are excluded from the Docker build
+# context.
 RUN --mount=type=cache,target=/go/pkg/mod/ \
   --mount=type=bind,target=. \
   CGO_ENABLED=0 GOARCH=$TARGETARCH go build -mod=readonly -o /bin/server ./cmd/browser-agent-backend

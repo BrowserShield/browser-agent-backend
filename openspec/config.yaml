@@ -1,0 +1,69 @@
+schema: spec-driven
+
+# Project context
+# BrowserShield: distributed browser fingerprinting & fraud detection
+# framework (CSD415 Project Phase I design, Model Engineering College
+# Ernakulam / APJ Abdul Kalam Technological University; source report:
+# BrowserShield/documentation, Project Report Final.pdf).
+#
+# Backend is a single Go binary (http + worker roles) over PostgreSQL
+# (system of record) and Redis/asynq (async queues); the browser client is
+# a JavaScript module. Capabilities are split: specs/backend/** for the
+# Go service, specs/frontend/** for the client module and dashboard.
+# Narrative docs live in docs/{backend,frontend,shared}/.
+#
+# Hard design invariants (from the Phase I report — do not violate):
+# - Client only collects/packages device-level signals; the server alone
+#   computes digests, entropy and risk. No extension/native software.
+# - The synchronous collection reply never waits for DB, rules, or AI.
+# - Risk excludes similarity; similarity feeds the rule engine.
+# - Rules are versioned and immutable; every evaluation keeps evidence.
+# - Platform decides, application enforces (enforcement is out of scope).
+# - The AI investigation agent explains but never decides.
+# - Device-level signals only: no browsing history, no behavioural profiling.
+#
+# Status honesty: Phase I is design. Numeric latency/throughput targets,
+# exact risk weights, auth scheme, header names and wire field names are
+# TBD unless a spec/change in this store decides them. Never present TBD
+# values as implemented facts.
+context: |
+  BrowserShield: distributed browser fingerprinting and fraud detection.
+  Backend: single Go binary (http + worker roles), PostgreSQL system of
+  record, Redis/asynq async workers. Frontend: JavaScript client module
+  plus analyst dashboard. Capabilities split under specs/backend/ and
+  specs/frontend/; narrative documentation under docs/.
+  Invariants: client never computes fingerprints; synchronous reply never
+  waits for persistence, rules, or AI; risk excludes similarity; rules are
+  versioned and immutable with evidence; platform decides and the protected
+  application enforces; AI explains but never decides; device-level signals
+  only. Phase I is design: undecided numeric targets, auth scheme, header
+  names, wire fields, and risk weights are TBD — never invent them.
+
+rules:
+  requirements:
+    - Use SHALL statements with at least one WHEN/THEN scenario per requirement
+    - Mark undecided values explicitly as TBD; never invent numeric targets
+  proposal:
+    - Always state what is out of scope
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing
