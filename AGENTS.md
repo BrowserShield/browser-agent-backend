@@ -55,3 +55,22 @@ Layout:
   CLI-generated; refresh with `openspec update`, don't hand-edit.
 - Verify before finishing: `task test` passes; `openspec validate --all`
   passes for spec changes.
+
+## Feature workflow
+
+For new features or behaviour changes, run the skills in this order:
+
+1. **Context and research:** Use the `deep-research` skill for current library,
+   API and domain context, and the `architect` skill to ground the design in
+   this codebase, existing specs and open decisions.
+2. **Write the OpenSpec proposal:** Write the OpenSpec proposal, specs, design
+   and tasks directly in `openspec/`, then validate with
+   `openspec validate --all`. Wait for explicit approval before writing code.
+3. **Develop:** After approval, use the `develop` skill with the approved
+   OpenSpec change to implement the work.
+4. **Test and verify:** Use the `test` skill to add or update tests, then
+   verify the output with `task test`, `openspec validate --all`, formatting
+   and lint checks. Check the result against the acceptance criteria before
+   creating a PR.
+5. **Create the PR and wait:** Create the pull request after verification and
+   wait for review and approval before merging.
