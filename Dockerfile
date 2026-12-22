@@ -29,9 +29,9 @@ ARG TARGETARCH
 # Leverage a cache mount to /go/pkg/mod/ to speed up building.
 # Leverage a bind mount to the current directory to avoid having to copy the
 # source code into the container.
-# -mod=readonly: this module resolves dependencies from go.mod, never from a
-# vendor directory (the repo keeps git submodules under vendor/, which Go would
-# otherwise read as a vendored module tree).
+# -mod=readonly: this module resolves dependencies from go.mod and keeps the
+# linked skill/spec submodules under submodules/ out of the Go build. Go never
+# treats submodules/ as a module vendor tree.
 RUN --mount=type=cache,target=/go/pkg/mod/ \
   --mount=type=bind,target=. \
   CGO_ENABLED=0 GOARCH=$TARGETARCH go build -mod=readonly -o /bin/server ./cmd/browser-agent-backend

@@ -115,6 +115,7 @@ internal/
 ├── config/           # Configuration management
 ├── database/         # Database setup and migrations
 ├── cache/            # Redis caching
+├── agents/           # ADK Go investigation agents and A2A endpoints
 ├── lib/              # Shared libraries
 ├── errs/             # Error types and constructors
 ├── validation/       # Request validation

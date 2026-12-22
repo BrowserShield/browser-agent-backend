@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -20,6 +21,7 @@ type Config struct {
 	Auth          AuthConfig           `koanf:"auth" validate:"required"`
 	Redis         RedisConfig          `koanf:"redis" validate:"required"`
 	Integration   IntegrationConfig    `koanf:"integration" validate:"required"`
+	LLM           *LLMConfig           `koanf:"llm"`
 	Observability *ObservabilityConfig `koanf:"observability"`
 }
 
@@ -150,6 +152,15 @@ type AuthConfig struct {
 	SecretKey string `koanf:"secret_key" validate:"required"`
 }
 
+// LLMConfig configures the external model service used by the agents.
+// It is optional so the existing service can boot without agent wiring;
+// when any field is supplied, all three are required.
+type LLMConfig struct {
+	BaseURL string `koanf:"base_url" validate:"required,url"`
+	APIKey  string `koanf:"api_key" validate:"required"`
+	Model   string `koanf:"model" validate:"required"`
+}
+
 func LoadConfig() (*Config, error) {
 	logger := zerolog.New(zerolog.ConsoleWriter{Out: os.Stderr}).With().Timestamp().Logger()
 
@@ -210,6 +221,26 @@ func validateConfig(cfg *Config) error {
 		return fmt.Errorf("redis.mode must be one of: single, cluster, sentinel; got %q", cfg.Redis.Mode)
 	}
 
+	if cfg.LLM != nil {
+		if err := validateLLMConfig(cfg.LLM); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func validateLLMConfig(cfg *LLMConfig) error {
+	parsed, err := url.ParseRequestURI(cfg.BaseURL)
+	if err != nil {
+		return fmt.Errorf("llm.base_url must be a valid URL: %w", err)
+	}
+	if parsed.Scheme != "http" && parsed.Scheme != "https" {
+		return fmt.Errorf("llm.base_url must use http or https")
+	}
+	if parsed.Host == "" {
+		return fmt.Errorf("llm.base_url must include a host")
+	}
 	return nil
 }
 

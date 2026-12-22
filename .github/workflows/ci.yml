@@ -20,9 +20,8 @@ concurrency:
 
 env:
   # This module resolves dependencies from go.mod and never vendors. The repo
-  # keeps its linked skill/spec git submodules under vendor/, and a present
-  # vendor/ directory (git creates empty ones for uninitialised submodules)
-  # would otherwise put Go into vendor mode and fail the build.
+  # keeps its linked skill/spec git submodules under submodules/, outside Go's
+  # special vendor directory. GOFLAGS stays as an explicit safety setting.
   GOFLAGS: -mod=readonly
 
 jobs:

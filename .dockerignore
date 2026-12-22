@@ -30,9 +30,8 @@
 **/obj
 **/secrets.dev.yaml
 **/values.dev.yaml
-# Linked skill/spec submodules — not part of the Go build. Leaving them in the
-# build context makes Go treat vendor/ as a module vendor directory and fail.
-**/vendor
+# Linked skill/spec submodules — not part of the Go build.
+**/submodules
 **/.agents
 **/openspec
 LICENSE

@@ -1,6 +1,6 @@
-[submodule "vendor/browser-agent-skills"]
-	path = vendor/browser-agent-skills
+[submodule "submodules/browser-agent-skills"]
+	path = submodules/browser-agent-skills
 	url = https://github.com/BrowserShield/browser-agent-skills.git
-[submodule "vendor/browser-agent-specs"]
-	path = vendor/browser-agent-specs
+[submodule "submodules/browser-agent-specs"]
+	path = submodules/browser-agent-specs
 	url = https://github.com/BrowserShield/browser-agent-specs.git
