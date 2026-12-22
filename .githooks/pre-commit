@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Format and lint staged Go files before committing.
+# Install once per clone with: git config core.hooksPath .githooks
+set -euo pipefail
+
+root="$(git rev-parse --show-toplevel)"
+cd "$root"
+
+staged="$(git diff --cached --name-only --diff-filter=ACMR -- '*.go')"
+if [ -z "$staged" ]; then
+  exit 0
+fi
+
+if ! command -v golangci-lint >/dev/null 2>&1; then
+  echo "pre-commit: golangci-lint is required but was not found in PATH" >&2
+  exit 1
+fi
+
+echo "pre-commit: formatting staged Go files with golangci-lint"
+while IFS= read -r file; do
+  [ -f "$file" ] || continue
+  golangci-lint fmt "$file"
+done <<< "$staged"
+
+while IFS= read -r file; do
+  [ -f "$file" ] || continue
+  git add -- "$file"
+done <<< "$staged"
+
+echo "pre-commit: linting Go packages with golangci-lint"
+golangci-lint run ./...

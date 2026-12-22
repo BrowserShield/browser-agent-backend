@@ -116,5 +116,9 @@ linters:
         linters:
           - cyclop
 
+formatters:
+  enable:
+    - gofmt
+
 issues:
   max-same-issues: 50

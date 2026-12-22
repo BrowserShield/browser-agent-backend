@@ -54,7 +54,9 @@ Layout:
 - OpenSpec workflow skills (`openspec-*` in `.agents/skills/`) are
   CLI-generated; refresh with `openspec update`, don't hand-edit.
 - Verify before finishing: `task test` passes; `openspec validate --all`
-  passes for spec changes.
+  passes for spec changes. Install the tracked pre-commit hook once per clone
+  with `task hooks:install`; it formats staged Go files and runs
+  `golangci-lint run ./...` using `.golangci.yml`.
 
 ## Feature workflow
 

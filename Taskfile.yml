@@ -91,3 +91,8 @@ tasks:
           echo "$files"
           exit 1
         fi
+
+  hooks:install:
+    desc: configure git to use the tracked .githooks pre-commit hook
+    cmds:
+      - git config core.hooksPath .githooks
