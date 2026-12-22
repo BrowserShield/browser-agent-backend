@@ -3,10 +3,12 @@ package agents
 import (
 	"context"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/joho/godotenv"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/adk/v2/model"
@@ -18,8 +20,10 @@ import (
 // because it performs a live model call.
 func TestFoundryChatCompletionsContract(t *testing.T) {
 	if os.Getenv("BROWSER_SHIELD_LLM_CONTRACT") != "1" {
-		t.Skip("set BROWSER_SHIELD_LLM_CONTRACT=1 and BOILERPLATE_LLM__* to run the Foundry contract test")
+		t.Skip("set BROWSER_SHIELD_LLM_CONTRACT=1 and BOILERPLATE_LLM__* in .env to run the Foundry contract test")
 	}
+
+	loadRepoDotEnv(t)
 
 	cfg := ModelConfig{
 		BaseURL: os.Getenv("BOILERPLATE_LLM__BASE_URL"),
@@ -52,4 +56,26 @@ func TestFoundryChatCompletionsContract(t *testing.T) {
 		}
 	}
 	assert.NotEmpty(t, strings.TrimSpace(text.String()))
+}
+
+// loadRepoDotEnv walks up from the package directory to find the backend .env
+// file and loads it without overriding variables already set in the process.
+func loadRepoDotEnv(t *testing.T) {
+	t.Helper()
+
+	dir, err := os.Getwd()
+	require.NoError(t, err)
+
+	for {
+		envPath := filepath.Join(dir, ".env")
+		if info, statErr := os.Stat(envPath); statErr == nil && !info.IsDir() {
+			require.NoError(t, godotenv.Load(envPath))
+			return
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return
+		}
+		dir = parent
+	}
 }
