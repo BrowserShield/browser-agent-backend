@@ -30,7 +30,7 @@
 **/obj
 **/secrets.dev.yaml
 **/values.dev.yaml
-# Linked skills and local OpenSpec store — not part of the Go build.
+# Local skills and OpenSpec store — not part of the Go build.
 **/.agents
 **/openspec
 LICENSE
