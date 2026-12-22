@@ -35,11 +35,18 @@ profile into `~/.agents/skills/`.
 
 ## Rules of the road
 
-- **Specs before code** for new behaviour: backend capabilities are
-  `specs/backend/` in the store; narrative in the store's
-  `docs/backend/` + `docs/shared/`. Phase I values marked TBD (auth
-  scheme, wire fields, header names, risk weights, numeric targets) must
-  be decided by an OpenSpec change — never invented in code.
+- **Write the OpenSpec first, directly in this repo (not a submodule).**
+  Create or update the spec under `openspec/` before writing code. Backend
+  capabilities live in `openspec/specs/backend/`; narrative for the store is
+  `docs/backend/` + `docs/shared/`. Phase I values marked TBD (auth scheme,
+  wire fields, header names, risk weights, numeric targets) must be decided
+  by an OpenSpec change — never invented in code.
+- **Copy specs over from `browser-agent-specs` when needed.** If a spec or
+  change was authored in the sibling `browser-agent-specs` repo, copy the
+  files into `openspec/` (whole store:
+  `cp -a ../browser-agent-specs/openspec/. openspec/`) and commit them here
+  before implementation. Do not add a git submodule, wrapper directory, or
+  symlink back to `browser-agent-specs`.
 - **Locked skills are not edited in place.** `.agents/skills/<name>` are
   symlinks into the sibling `browser-agent-skills` repo. To change a skill,
   edit it in that repo, commit and push there. Editing through the symlink
