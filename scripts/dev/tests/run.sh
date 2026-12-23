@@ -16,7 +16,15 @@ DEV_SCRIPT="$ROOT/dev"
 ORIG_PATH=$PATH
 BASH_BIN=${BASH:-/bin/bash}
 
-TEST_ROOT=$(mktemp -d "${TMPDIR:-/tmp}/browsershield-dev-test.XXXXXX") || {
+# Unix socket paths cap at ~104 bytes and macOS's per-user TMPDIR is already
+# long. Keep TEST_ROOT short and fall back to /tmp when TMPDIR is too long for
+# the tunnel fixture socket paths to stay under that limit.
+TEST_TMP="${TMPDIR:-/tmp}"
+TEST_TMP="${TEST_TMP%/}"
+if [[ -z $TEST_TMP || ! -d $TEST_TMP || ! -w $TEST_TMP || ${#TEST_TMP} -gt 55 ]]; then
+	TEST_TMP=/tmp
+fi
+TEST_ROOT=$(mktemp -d "$TEST_TMP/bsdev.XXXXXX") || {
 	printf 'could not create temporary test directory\n' >&2
 	exit 1
 }
@@ -293,6 +301,14 @@ for arg in "$@"; do
 done
 case " $* " in
 *" -O check "*)
+	if [ -n "${FAKE_SSH_CHECK_STATE:-}" ] && [ -f "$FAKE_SSH_CHECK_STATE" ]; then
+		remaining=$(cat "$FAKE_SSH_CHECK_STATE" 2>/dev/null || printf '0')
+		case $remaining in '' | *[!0-9]*) remaining=0 ;; esac
+		if [ "$remaining" -gt 0 ]; then
+			printf '%s\n' "$((remaining - 1))" >"$FAKE_SSH_CHECK_STATE"
+			exit 1
+		fi
+	fi
 	if [ -f "${FAKE_SSH_RUNNING:-}" ]; then exit 0; else exit 1; fi
 	;;
 *" -O exit "*)
@@ -327,6 +343,10 @@ case " $* " in
 	esac
 	# Background process mode (Windows PID-file fallback). Listen on the
 	# forwarded local port so the startup readiness probe succeeds.
+	if [ "${FAKE_SSH_BACKGROUND_FAIL:-0}" = 1 ]; then
+		echo "fake ssh: bind: Address already in use" >&2
+		exit 255
+	fi
 	local_port=
 	if [ -n "$forward" ]; then
 		local_port=$(printf '%s\n' "$forward" | awk -F: '{print $(NF-2)}')
@@ -746,6 +766,8 @@ run_tunnel() {
 		DEV_TUNNEL_LOG="${T_LOG:-$T_SOCKET.log}" \
 		FAKE_SSH_LOG="$T_SSH_LOG" \
 		FAKE_SSH_RUNNING="$T_RUNNING" \
+		FAKE_SSH_CHECK_STATE="${T_SSH_CHECK_STATE:-}" \
+		FAKE_SSH_BACKGROUND_FAIL="${T_SSH_BACKGROUND_FAIL:-0}" \
 		FAKE_SSH_FAIL="${T_SSH_FAIL:-0}" \
 		FAKE_SSH_NO_MUX="${T_SSH_NO_MUX:-0}" \
 		FAKE_ICACLS_SDDL="${FAKE_ICACLS_SDDL:-}" \
@@ -775,6 +797,9 @@ setup_tunnel_fixture() {
 	: >"$T_SSH_LOG"
 	rm -f "$T_RUNNING" "$T_SOCKET"
 	T_SSH_FAIL=0
+	T_SSH_NO_MUX=0
+	T_SSH_CHECK_STATE=
+	T_SSH_BACKGROUND_FAIL=0
 	T_DB_PORT=5432
 	T_TUNNEL_BIND=127.0.0.1
 }
@@ -970,6 +995,70 @@ test_windows_tunnel_pid_fallback() {
 	fi
 }
 
+test_windows_tunnel_control_master_probe_retry() {
+	local out rc log state
+	setup_tunnel_fixture tunnel-win-probe
+	write_fake_uname "$T_BIN"
+	write_fake_cygpath "$T_BIN"
+	write_fake_icacls "$T_BIN"
+	write_fake_whoami "$T_BIN"
+	T_UNAME_S=MINGW64_NT-10.0
+	T_UNAME_R=3.4.10
+	T_TUNNEL_PORT=$(free_port)
+	state="$TEST_ROOT/win-probe-state"
+	printf '2\n' >"$state"
+	T_SSH_CHECK_STATE=$state
+
+	out=$(run_tunnel "$T_BIN" start)
+	rc=$?
+	assert_status 0 "$rc" 'Windows tunnel: transient ControlMaster probe failure recovers'
+	assert_contains "tunnel up" "$out" 'Windows tunnel: probe retry reports success'
+	assert_not_contains "retrying without ControlMaster" "$out" 'Windows tunnel: probe retry does not fall back to background ssh'
+	log=$(cat "$T_SSH_LOG")
+	assert_contains "-N -f -M -S" "$log" 'Windows tunnel: probe retry ran ControlMaster once'
+	assert_not_contains "BatchMode=yes" "$log" 'Windows tunnel: probe retry did not launch background ssh'
+	assert_eq '0' "$(cat "$state")" 'Windows tunnel: probe retry consumed expected attempts'
+
+	out=$(run_tunnel "$T_BIN" stop)
+	rc=$?
+	assert_status 0 "$rc" 'Windows tunnel: probe retry case stops cleanly'
+}
+
+test_windows_tunnel_probe_recovers_after_failed_fallback() {
+	local out rc log state
+	setup_tunnel_fixture tunnel-win-recover
+	write_fake_uname "$T_BIN"
+	write_fake_cygpath "$T_BIN"
+	write_fake_icacls "$T_BIN"
+	write_fake_whoami "$T_BIN"
+	T_UNAME_S=MINGW64_NT-10.0
+	T_UNAME_R=3.4.10
+	T_TUNNEL_PORT=$(free_port)
+	state="$TEST_ROOT/win-recover-state"
+	printf '4\n' >"$state"
+	T_SSH_CHECK_STATE=$state
+	T_SSH_BACKGROUND_FAIL=1
+
+	out=$(run_tunnel "$T_BIN" start)
+	rc=$?
+	assert_status 0 "$rc" 'Windows tunnel: mux becoming ready after failed fallback is not orphaned'
+	assert_contains "retrying without ControlMaster" "$out" 'Windows tunnel: fallback was attempted after probe timeout'
+	assert_contains "tunnel up" "$out" 'Windows tunnel: recovered ControlMaster is reported up'
+	assert_not_contains "ssh could not open the tunnel" "$out" 'Windows tunnel: recovered ControlMaster is not treated as failure'
+	if [[ -e $T_SOCKET ]]; then
+		pass 'Windows tunnel: recovered ControlMaster keeps its socket'
+	else
+		fail 'Windows tunnel: recovered ControlMaster keeps its socket'
+	fi
+	log=$(cat "$T_SSH_LOG")
+	assert_contains "fake ssh: bind: Address already in use" "$out" 'Windows tunnel: fallback port-busy error is preserved'
+	assert_contains "BatchMode=yes" "$log" 'Windows tunnel: fallback ssh was attempted'
+
+	out=$(run_tunnel "$T_BIN" stop)
+	rc=$?
+	assert_status 0 "$rc" 'Windows tunnel: recovered ControlMaster stops cleanly'
+}
+
 test_tunnel_port_in_use() {
 	local ready port out rc
 	if ! command -v python3 >/dev/null 2>&1; then
@@ -1049,6 +1138,8 @@ test_tunnel_start_idempotent
 test_tunnel_start_failure
 test_tunnel_bad_key_permissions
 test_windows_tunnel_pid_fallback
+test_windows_tunnel_control_master_probe_retry
+test_windows_tunnel_probe_recovers_after_failed_fallback
 test_tunnel_port_in_use
 test_dev_cli_help
 test_require_command

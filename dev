@@ -136,7 +136,7 @@ db_name_var() { azure_var BOILERPLATE_DATABASE__NAME; }
 
 cmd_psql() {
 	require_setup
-	command -v psql >/dev/null 2>&1 || die "psql not found — install the PostgreSQL client (macOS: brew install libpq; Ubuntu/Debian: sudo apt install postgresql-client; Windows: install PostgreSQL client tools or use Git Bash)"
+	require_command psql "psql not found — install the PostgreSQL client (macOS: brew install libpq; Ubuntu/Debian: sudo apt install postgresql-client; Windows: install PostgreSQL client tools or use Git Bash)"
 	ensure_token
 	ensure_tunnel
 	# TLS: Azure only accepts sslmode=require+; through a tunnel the server
@@ -149,7 +149,7 @@ cmd_psql() {
 
 cmd_migrate() {
 	require_setup
-	command -v tern >/dev/null 2>&1 || die "tern not found — go install github.com/jackc/tern/v2@latest"
+	require_command tern "tern not found — go install github.com/jackc/tern/v2@latest"
 	ensure_token
 	ensure_tunnel
 	local dsn

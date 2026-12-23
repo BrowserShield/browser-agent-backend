@@ -53,14 +53,6 @@ require_ssh() {
 	require_command ssh "ssh not found — install an OpenSSH client (Windows: use Git Bash's bundled ssh or enable the Windows OpenSSH Client feature)"
 }
 
-# resolve_ssh_key — absolute path of the private key to use.
-resolve_ssh_key() {
-	local key
-	key=$(resolve_ssh_key_path) || exit 1
-	validate_ssh_key_permissions "$key"
-	printf '%s' "$key"
-}
-
 ssh_target() { printf '%s@%s' "${DEV_SSH_USER:-}" "${DEV_SSH_HOST:-}"; }
 
 # probe_host — address to test the local side of the tunnel on.
@@ -134,6 +126,22 @@ control_tunnel_is_running() {
 	ssh -S "$DEV_TUNNEL_SOCKET" -O check "$(ssh_target)" >/dev/null 2>&1
 }
 
+# wait_for_control_tunnel [attempts] — ssh -f can return before its control
+# socket is ready to answer probes; retry briefly before declaring it dead.
+wait_for_control_tunnel() {
+	local attempts=${1:-3} attempt=0
+	while (( attempt < attempts )); do
+		if control_tunnel_is_running; then
+			return 0
+		fi
+		attempt=$((attempt + 1))
+		if (( attempt < attempts )); then
+			sleep 0.5
+		fi
+	done
+	return 1
+}
+
 pid_tunnel_is_running() {
 	local pid
 	pid=$(read_pidfile "$(tunnel_pidfile)") || return 1
@@ -196,8 +204,9 @@ start_pid_tunnel() {
 cmd_start() {
 	require_ssh
 	require_config DEV_SSH_HOST DEV_SSH_USER DEV_DB_HOST
-	local key family forward_bind ssh_args=()
-	key=$(resolve_ssh_key) || exit 1
+	local key family forward_bind ssh_args=() control_master_attempted=0
+	key=$(resolve_ssh_key_path) || exit 1
+	validate_ssh_key_permissions "$key"
 
 	if tunnel_is_running; then
 		info "tunnel already running ($DEV_TUNNEL_BIND:$DEV_TUNNEL_PORT -> $DEV_DB_HOST:$DEV_DB_PORT)"
@@ -241,14 +250,17 @@ cmd_start() {
 	if ssh -N -f -M -S "$DEV_TUNNEL_SOCKET" \
 		"${ssh_args[@]}" \
 		"$(ssh_target)"; then
-		if control_tunnel_is_running; then
+		if wait_for_control_tunnel; then
 			info "tunnel up"
 			return 0
 		fi
-		rm -f "$DEV_TUNNEL_SOCKET"
 		if [[ $family == windows ]]; then
+			# Leave the socket in place until the fallback settles: the master
+			# may still be alive and owning the forwarded port.
+			control_master_attempted=1
 			warn "ssh started but the ControlMaster socket did not become ready — retrying without ControlMaster"
 		else
+			rm -f "$DEV_TUNNEL_SOCKET"
 			die "ssh exited without leaving a tunnel behind (socket $DEV_TUNNEL_SOCKET)"
 		fi
 	elif [[ $family == windows ]]; then
@@ -260,10 +272,21 @@ cmd_start() {
 	fi
 
 	if start_pid_tunnel "${ssh_args[@]}" "$(ssh_target)"; then
+		if (( control_master_attempted == 1 )) && ! control_tunnel_is_running; then
+			rm -f "$DEV_TUNNEL_SOCKET"
+		fi
 		info "tunnel up"
 		return 0
 	fi
-	rm -f "$DEV_TUNNEL_SOCKET" "$(tunnel_pidfile)"
+	# A failed background retry can mean the first ControlMaster is in fact
+	# alive and holding the port. Give its socket another chance before
+	# tearing down state that could strand that tunnel.
+	if (( control_master_attempted == 1 )) && wait_for_control_tunnel; then
+		rm -f "$(tunnel_pidfile)" "$(tunnel_logfile)" 2>/dev/null || true
+		info "tunnel up"
+		return 0
+	fi
+	rm -f "$DEV_TUNNEL_SOCKET" "$(tunnel_pidfile)" "$(tunnel_logfile)" 2>/dev/null || true
 	if [[ $family == windows ]]; then
 		die "ssh could not open the tunnel — check DEV_SSH_HOST/DEV_SSH_USER/DEV_SSH_KEY in dev.config, and run 'ssh-add \"$key\"' if the key has a passphrase. On Windows, use Git Bash's bundled ssh or WSL; Windows' built-in OpenSSH does not support ControlMaster sockets."
 	fi
