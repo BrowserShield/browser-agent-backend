@@ -7,8 +7,9 @@
 # variable, which wins over the file.
 
 # --- SSH jump host: a machine inside the Postgres VNet / allowed by its firewall ---
-# Private key in ~/.ssh: a bare file name or a full path. The key must be
-# mode 600 (chmod 600 ~/.ssh/azure_pg_tunnel_dev.pem).
+# Private key in ~/.ssh: a bare file name or a full path. On Unix the key must
+# be mode 600 (or 400): chmod 600 ~/.ssh/azure_pg_tunnel_dev.pem. On Windows
+# (and WSL paths like /mnt/c/...) ./dev validates the NTFS ACL with icacls.
 DEV_SSH_KEY="azure_pg_tunnel_dev.pem"
 DEV_SSH_USER="azureuser"
 DEV_SSH_HOST="jump.example.com"

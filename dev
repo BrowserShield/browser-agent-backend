@@ -45,7 +45,8 @@ require_setup() {
 }
 
 require_docker() {
-	command -v docker >/dev/null 2>&1 || die "docker not found"
+	require_command docker "docker not found — install Docker Desktop (Windows/macOS) or Docker Engine with the Compose plugin (Linux)"
+	docker compose version >/dev/null 2>&1 || die "docker compose is not available — install the Docker Compose plugin and verify 'docker compose version' works"
 }
 
 # compose ARGS... — compose project for the Azure path.
@@ -135,9 +136,9 @@ db_name_var() { azure_var BOILERPLATE_DATABASE__NAME; }
 
 cmd_psql() {
 	require_setup
+	require_command psql "psql not found — install the PostgreSQL client (macOS: brew install libpq; Ubuntu/Debian: sudo apt install postgresql-client; Windows: install PostgreSQL client tools or use Git Bash)"
 	ensure_token
 	ensure_tunnel
-	command -v psql >/dev/null 2>&1 || die "psql not found — install the Postgres client (macOS: brew install libpq)"
 	# TLS: Azure only accepts sslmode=require+; through a tunnel the server
 	# certificate is for the Azure hostname, so require (no hostname check).
 	PGHOST=127.0.0.1 PGPORT="${DEV_TUNNEL_PORT:-5433}" \
@@ -148,9 +149,9 @@ cmd_psql() {
 
 cmd_migrate() {
 	require_setup
+	require_command tern "tern not found — go install github.com/jackc/tern/v2@latest"
 	ensure_token
 	ensure_tunnel
-	command -v tern >/dev/null 2>&1 || die "tern not found — go install github.com/jackc/tern/v2@latest"
 	local dsn
 	dsn="postgres://$(urlencode "$(db_user_var)"):$(urlencode "$(db_pass_var)")@127.0.0.1:${DEV_TUNNEL_PORT:-5433}/$(db_name_var)?sslmode=require"
 	(cd "$REPO_ROOT" && tern migrate -m ./internal/database/migrations --conn-string "$dsn")
@@ -170,8 +171,12 @@ cmd_status() {
 		printf 'token      missing or expired — run ./dev token\n'
 	fi
 	if command -v docker >/dev/null 2>&1; then
-		printf 'containers\n'
-		compose ps || true
+		if docker compose version >/dev/null 2>&1; then
+			printf 'containers\n'
+			compose ps || true
+		else
+			printf 'containers unavailable — docker compose plugin is not installed\n'
+		fi
 	fi
 }
 
