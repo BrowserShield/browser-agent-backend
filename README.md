@@ -93,8 +93,12 @@ One-time setup:
 
 ```bash
 az login                                   # needs a recent Azure CLI
-cp dev.config.example dev.config               # fill in jump host + Postgres server
+cp dev.config.example dev.config           # fill in jump host + Postgres server
 ```
+
+The scripts are Bash and run on macOS, Linux, WSL, and Windows Git Bash
+(`./dev ...` in all cases). On Windows, the NTFS ACL of the SSH key is checked
+with the built-in `icacls.exe` (Unix `chmod` modes do not apply there).
 
 Daily commands:
 
@@ -123,9 +127,12 @@ How it fits together:
   `host.docker.internal`.
 - `DEV_SSH_KEY` points at the tunnel key in `~/.ssh` — `dev.config.example`
   sets it to `azure_pg_tunnel_dev.pem`; leave it unset to fall back to
-  `id_ed25519`/`id_ecdsa`/`id_rsa`. The key must be mode 600 (`./dev` checks
-  and tells you to `chmod` if not). If it has a passphrase, `./dev up` prompts
-  once (or run `ssh-add` first).
+  `id_ed25519`/`id_ecdsa`/`id_rsa`. On Unix the key must be mode 600 or 400
+  (`chmod 600`); on Windows (and WSL keys stored under `/mnt/c`) the NTFS ACL
+  is checked with `icacls` and must allow only your user (plus
+  SYSTEM/Administrators). If it has a passphrase, `./dev up` prompts once in
+  Git Bash/Linux/macOS; on Windows' non-ControlMaster fallback run `ssh-add`
+  first.
 - Azure AD tokens expire in about an hour: existing connections keep working,
   new ones fail until `./dev refresh`.
 - If Postgres rejects the role, set `DEV_DB_USER` to the role name registered

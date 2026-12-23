@@ -47,12 +47,17 @@ EOF
 	exit 0
 fi
 
-command -v az >/dev/null 2>&1 || die "Azure CLI not found — install it from https://aka.ms/installazurecli"
-az account show >/dev/null 2>&1 || die "Azure CLI is not logged in — run 'az login'"
+az_bin=$(command -v az 2>/dev/null || true)
+if [[ -z $az_bin ]] && command -v az.cmd >/dev/null 2>&1; then
+	az_bin=$(command -v az.cmd)
+fi
+[[ -n $az_bin ]] || die "Azure CLI not found — install it from https://aka.ms/installazurecli"
+"$az_bin" account show >/dev/null 2>&1 || die "Azure CLI is not logged in — run 'az login'"
 
 info "requesting Azure AD token for $RESOURCE_TYPE"
-raw=$(az account get-access-token --resource-type "$RESOURCE_TYPE" --output json) \
+raw=$("$az_bin" account get-access-token --resource-type "$RESOURCE_TYPE" --output json) \
 	|| die "az account get-access-token failed"
+raw=${raw//$'\r'/}
 
 token=$(printf '%s\n' "$raw" | sed -n 's/^[[:space:]]*"accessToken":[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
 [[ -n $token ]] || die "could not read accessToken from the Azure CLI output"
